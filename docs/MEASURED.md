@@ -1018,3 +1018,12 @@ text. `e2e/wallet.spec.ts` (stand-in wallet, both projects, `webkit-iphone13` in
 EMBER2026 Community Choice vote address. Reason: event rule, one address per project. `tests/banner.test.ts` checks its
 checksum and type (`p2pkhWithTokens`); `e2e/pages.spec.ts` (chromium and `webkit-iphone13`): 22 passed. The slides
 link carries `?v=` with the first eight hex digits of `public/deck.pdf`'s sha256.
+
+## Wallet sweep dry run (decision 0030)
+
+2026-12-01, `--dry-run` from the repository root with Node 22 under an empty environment (`PATH=/usr/bin:/bin`), to
+the test wallet's arbitrator address; nothing broadcast, the ledger's sha256 the same before and after.
+Seller: 5 plain coins, 227,615 sats, fee 749 sats, 749 bytes, 226,866 sats out; one token coin (1,200 sats) left in
+place. Third-party wallet (`--role third-party`): 2 plain coins, 13,077 sats, fee 326 sats, 326 bytes, 12,751 sats
+out. `--role buyer` with the third-party address: refused, exit 2 (derived address does not match). The buyer role
+address itself: no plain coins, exit 3.

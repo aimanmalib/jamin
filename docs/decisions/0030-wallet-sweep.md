@@ -21,16 +21,23 @@ broadcast already follows: the spending gate (decision 0015) and the broadcast h
 
    Add `--dry-run` to build, sign and print the transaction without broadcasting. `--peranan` is an alias of `--role`
    and `--cuba` of `--dry-run` (the Malay words the owner uses). The role is any key of `wallet.roles` in
-   `config/jamin.json`; its index there picks the derivation path.
-2. **The key file is the only source of the phrase.** The command reads `wallet.mnemonicEnv` from `--key-file` and
-   ignores the process environment, so the path the caller passes is the wallet it sweeps.
+   `config/jamin.json`; its index there picks the derivation path. The role `third-party` is the third-party wallet
+   (the phrase named by `mainnet.thirdPartyWallet.mnemonicEnv`, kept in the same key file): its first receive address,
+   index 0 under `wallet.derivationBase`, which is where that wallet puts it. That wallet's address
+   (`bitcoincash:qz4e6systwqz7ecevc4xlu3f42rj4fllqg0mwf944p`) is not the test wallet's buyer role (index 1 of the test
+   phrase, `bitcoincash:qrqwu3vxdd2vqffutug3rfyerxmgnpfvg5kgqhp8ux`); with `--role buyer` the command refuses it
+   because the derived address does not match.
+2. **The key file is the only source of the phrase.** The command reads the role's phrase (`wallet.mnemonicEnv`, or
+   `mainnet.thirdPartyWallet.mnemonicEnv` for `third-party`) from `--key-file` and ignores the process environment,
+   so the path the caller passes is the wallet it sweeps.
 3. **Checks before any network call**, each refusing with exit code 2: arguments present; `--to` and `--from` are
    `bitcoincash:` cashaddrs; the address derived for the role equals `--from` (plain or token form); `--to` does not
    lock to the same script as the source; the configured Electrum host is in `mainnet.broadcastHosts`.
 4. **One transaction.** Every plain coin of the address is an input; one output pays `--to` the total less the fee at
    `mainnet.feeRateSatsPerByte`. Token coins are reported on stderr (outpoint, satoshis, category) and left where they
    are. No plain coin, or less than dust after the fee, exits 3 with nothing to sweep.
-5. **Spending gate.** The broadcast goes through `gateProvider` with the locks of every role address, so a sweep to an
+5. **Spending gate.** The broadcast goes through `gateProvider` with the locks of every role address of the swept
+   wallet (for `third-party`, its one address), so a sweep to an
    outside address counts in full against `mainnet.budgetSats` and is recorded in the ledger. When the budget is short
    the gate refuses before broadcasting; the command exits 1. The gate is not bypassed for a sweep.
 6. **Output.** Live: stdout is the txid alone, one line of 64 hex digits; the report goes to stderr. Dry run: the
@@ -51,6 +58,7 @@ and checks that no output carries the phrase, two of its words in a row, the WIF
 
 - A role address that shares its key file with another role can be swept in either order; the command does not touch
   the key file.
+- The dry run against the real wallets is in `docs/MEASURED.md` ("Wallet sweep dry run").
 - The sweep spends from the same budget as the demo restage runs; a sweep late in the event may need budget left.
 
 ## Way back

@@ -15,7 +15,7 @@ import { asProvider } from '../src/sdk/mock.js';
 import { writeEnvValueOnce } from '../src/wallet/env-file.js';
 import { DUST_SATS } from '../src/wallet/gather.js';
 import { childPath, deriveKey, newMnemonic } from '../src/wallet/keys.js';
-import { EXIT } from '../src/wallet/sweep.js';
+import { EXIT, THIRD_PARTY_ROLE } from '../src/wallet/sweep.js';
 
 const cfg = loadConfig();
 const keyOf = (phrase: string, role: string) =>
@@ -201,5 +201,22 @@ describe('wallet sweep', { timeout: 120_000 }, () => {
     const unknown = await sweepOn(args('nobody', buyer, outside), buyer, [coin(13_000n)]);
     expect(unknown.rc).toBe(EXIT.refused);
     expect(unknown.connects).toBe(0);
+  });
+
+  it('role third-party sweeps the first address of the third-party phrase in the same key file, with the gate (role)', async () => {
+    const w3 = newMnemonic();
+    writeEnvValueOnce(keyFile, cfg.mainnet.thirdPartyWallet.mnemonicEnv, w3);
+    const holder = deriveKey(w3, childPath(cfg.wallet.derivationBase, 0)).address;
+    const r = await sweepOn(args(THIRD_PARTY_ROLE, holder, outside), holder, [coin(20_000n), coin(9_000n)]);
+    expect(r.rc).toBe(EXIT.ok);
+    expect(r.sent).toHaveLength(1);
+    expect(r.out).toEqual([expect.stringMatching(/^[0-9a-f]{64}$/)]);
+    expect(readLedger(ledgerFile).entries.at(-1)?.note).toBe(`wallet sweep ${THIRD_PARTY_ROLE}`);
+    const all = [...r.out, ...r.err].join('\n');
+    expect(all).not.toContain(w3.split(' ').slice(0, 2).join(' '));
+    // The test phrase's seller address (also index 0) is not the third-party wallet: refused before the network.
+    const seller = keyOf(phrase, 'seller').address;
+    const wrong = await sweepOn(args(THIRD_PARTY_ROLE, seller, outside), seller, [coin(20_000n)]);
+    expect([wrong.rc, wrong.connects, wrong.out]).toEqual([EXIT.refused, 0, []]);
   });
 });
