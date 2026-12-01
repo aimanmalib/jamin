@@ -30,8 +30,11 @@ describe('README test counts', () => {
 describe('README opening', () => {
   const top = readme.slice(0, readme.indexOf('\n## '));
 
+  // The header is HTML (logo, title, badges): the first line with text that is not the title opens with the sentence.
+  const text = (l: string): string => l.replace(/<[^>]*>/g, '').trim();
   it('opens with the home page title sentence', () => {
-    expect(top.split('\n').find((l) => l.trim() !== '' && !l.startsWith('#'))).toBe(heroSentence);
+    const first = top.split('\n').find((l) => !/^\s*(#|<h\d)/.test(l) && text(l) !== '') ?? '';
+    expect(text(first).slice(0, heroSentence.length)).toBe(heroSentence);
   });
 
   it('says what a visitor can press: the mainnet demo release and the simulator', () => {
