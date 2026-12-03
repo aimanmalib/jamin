@@ -22,7 +22,8 @@
     "lifecycle": "tsx scripts/lifecycle.ts",
     "dev": "vite",
     "preview": "vite preview",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "og": "tsx scripts/og-image.ts"
   },
   "dependencies": {
     "@bitauth/libauth": "3.0.0",

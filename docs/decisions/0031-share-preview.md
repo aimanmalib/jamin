@@ -29,10 +29,20 @@ Tags: `og:type`, `og:site_name`, `og:url`, `og:title`, `og:description`, `og:ima
 `twitter:card`, `twitter:title`, `twitter:description`, `twitter:image`, `twitter:image:alt`, `link rel=canonical`,
 `link rel=apple-touch-icon`.
 
-The preview image and the touch icon are the next step and are recorded here when they land.
+5. **Preview image drawn from the site, committed.** `scripts/og/card.html` is a template filled by
+   `scripts/og/card.ts` from `site.share`, the default language's `meta` text, the `:root` colour tokens of
+   `web/styles.css` and the padlock mark of `public/favicon.svg`; `npm run og` (`scripts/og-image.ts`) captures it
+   with the Playwright Chromium already in the dev dependencies, using the site's own fonts (Fraunces 600, IBM Plex Sans
+   400, IBM Plex Mono 400) embedded from `@fontsource`. It writes `public/og.png` at `imageWidth` x `imageHeight` and
+   `public/apple-touch-icon.png` at `appleTouchIconSize` (the mark without rounded corners; iOS rounds it). The script
+   refuses an image over `imageMaxKb`. The files are committed, so the site build needs no browser. Run it again after
+   changing the preview text, colours or mark. The card is the dark tile of the favicon at full size: title and
+   description in paper on ink, the host in lamp, the padlock large on the right. No new package (`satori` and similar
+   would add one for a single static image).
 
 ## Rollback
 
-Revert the commit; the fixed title and description return to `index.html`.
+Revert the commits; the fixed title and description return to `index.html` and the two images go away.
 
-Tests: `tests/share-meta.test.ts`.
+Tests: `tests/share-meta.test.ts`, `tests/og-image.test.ts` (image sizes and byte ceiling read from the files'
+headers, template slots).

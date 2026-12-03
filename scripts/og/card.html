@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- The link preview card (decision 0031). scripts/og-image.ts fills the {{...}} slots from config/jamin.json,
+     the default language's meta block and the :root tokens of web/styles.css, then captures it. -->
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<style>
+{{fonts}}
+{{tokens}}
+html, body { margin: 0; }
+body {
+  width: {{width}}px; height: {{height}}px; overflow: hidden; box-sizing: border-box;
+  display: grid; grid-template-columns: 1fr 300px; grid-template-rows: auto 1fr; column-gap: 64px;
+  padding: 56px 80px 64px;
+  background: var(--ink); color: var(--paper); font-family: var(--font-body);
+}
+.chrome {
+  grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center;
+  padding-bottom: 22px; border-bottom: 1px solid color-mix(in srgb, var(--paper) 22%, var(--ink));
+}
+.who { display: flex; align-items: center; gap: 14px; font: 600 30px/1 var(--font-display); }
+.who svg { width: 40px; height: 40px; display: block; }
+.host { font: 400 24px/1 var(--font-mono); color: var(--lamp); }
+main { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+h1 {
+  margin: 0; font-family: var(--font-display); font-weight: 600;
+  font-size: 68px; line-height: 1.06; letter-spacing: -0.015em; text-wrap: balance;
+}
+p {
+  margin: 28px 0 0; max-width: 34ch; font-size: 28px; line-height: 1.4;
+  color: color-mix(in srgb, var(--paper) 82%, var(--ink)); text-wrap: pretty;
+}
+.mark { align-self: center; justify-self: end; }
+.mark svg { width: 300px; height: 300px; display: block; }
+.mark .body { fill: var(--lamp); }
+.mark .shackle { stroke: var(--paper); }
+</style>
+</head>
+<body>
+  <div class="chrome"><span class="who">{{logo}}{{siteName}}</span><span class="host">{{host}}</span></div>
+  <main>
+    <h1>{{title}}</h1>
+    <p>{{description}}</p>
+  </main>
+  <div class="mark" aria-hidden="true">
+    <svg viewBox="6 2 20 26">
+      <path class="shackle" d="M11 14v-3a5 5 0 0 1 10 0v3" fill="none" stroke-width="2.5" />
+      <rect class="body" x="8" y="14" width="16" height="12" rx="2" />
+    </svg>
+  </div>
+</body>
+</html>
