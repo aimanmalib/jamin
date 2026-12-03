@@ -368,5 +368,10 @@
     "updated": "dikemas kini {seconds} s lalu",
     "loading": "membaca rantaian",
     "unavailable": "data langsung tidak tersedia"
+  },
+  "meta": {
+    "title": "Jamin: escrow untuk dagangan BCH dan PUSD rakan ke rakan",
+    "description": "Escrow dagangan rakan ke rakan yang ditulis dalam SolidCash. Cuba satu dagangan dalam pelayar anda pada kontrak sebenar.",
+    "imageAlt": "Tanda gembok Jamin dengan tajuk laman: escrow untuk dagangan BCH dan PUSD rakan ke rakan"
   }
 }

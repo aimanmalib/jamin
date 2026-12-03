@@ -19,8 +19,21 @@ export interface BranchTerms {
   floatParties?: Array<'buyer' | 'arbitrator'>;
 }
 
+/** The link preview (decision 0031): image, card type and locales; the text comes from the lang files' meta block. */
+export interface ShareConfig {
+  siteName: string;
+  image: string;
+  imageWidth: number;
+  imageHeight: number;
+  imageMaxKb: number;
+  twitterCard: string;
+  appleTouchIcon: string;
+  appleTouchIconSize: number;
+  ogLocales: Record<string, string>;
+}
+
 export interface JaminConfig {
-  site: { url: string; defaultLanguage: string; languages: string[] };
+  site: { url: string; defaultLanguage: string; languages: string[]; share?: ShareConfig };
   electrum: { mainnet: ElectrumServer };
   explorer: { mainnetTx: string; mainnetAddress: string };
   wallet: {

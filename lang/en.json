@@ -368,5 +368,10 @@
     "updated": "updated {seconds} s ago",
     "loading": "reading the chain",
     "unavailable": "live data unavailable"
+  },
+  "meta": {
+    "title": "Jamin: escrow for peer-to-peer BCH and PUSD trades",
+    "description": "A peer-to-peer trade escrow written in SolidCash. Try a trade in your browser on the real contract.",
+    "imageAlt": "Jamin padlock mark with the page title: escrow for peer-to-peer BCH and PUSD trades"
   }
 }

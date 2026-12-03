@@ -5,7 +5,21 @@
     "languages": [
       "en",
       "ms"
-    ]
+    ],
+    "share": {
+      "siteName": "Jamin",
+      "image": "/og.png",
+      "imageWidth": 1200,
+      "imageHeight": 630,
+      "imageMaxKb": 300,
+      "twitterCard": "summary_large_image",
+      "appleTouchIcon": "/apple-touch-icon.png",
+      "appleTouchIconSize": 180,
+      "ogLocales": {
+        "en": "en_US",
+        "ms": "ms_MY"
+      }
+    }
   },
   "networks": {
     "default": "mock",
