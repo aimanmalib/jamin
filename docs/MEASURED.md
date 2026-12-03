@@ -1027,3 +1027,14 @@ Seller: 5 plain coins, 227,615 sats, fee 749 sats, 749 bytes, 226,866 sats out; 
 place. Third-party wallet (`--role third-party`): 2 plain coins, 13,077 sats, fee 326 sats, 326 bytes, 12,751 sats
 out. `--role buyer` with the third-party address: refused, exit 2 (derived address does not match). The buyer role
 address itself: no plain coins, exit 3.
+
+## Link preview live (decision 0031)
+
+2026-12-03, image `jamin:74e530c-202612032127` (rollback image `07f966b-202611211919` held), public `/healthz` 200.
+The live page carries 12 `og:` tags (counted from `curl` of `/`), 5 `twitter:` tags with `twitter:card`
+`summary_large_image`, and `<link rel="apple-touch-icon" sizes="180x180">`. With the user agents of WhatsApp,
+Telegram, Facebook and Twitter: `/` 200 `text/html`; `/og.png` 200 `image/png`, 56,564 bytes;
+`/apple-touch-icon.png` 200 `image/png`, 2,328 bytes. Full-page screenshot of `/` before and after the deploy:
+709 of 11,095,110 pixels differ (0.006 %), all inside one 30 × 43 px box (limit 0.5 %).
+The end-to-end suite against the live site (`E2E_BASE_URL=https://jamin.sasateguh.com`, chromium and
+`webkit-iphone13`): 74 passed (25.1 min).
