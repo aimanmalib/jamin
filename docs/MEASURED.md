@@ -1038,3 +1038,7 @@ Telegram, Facebook and Twitter: `/` 200 `text/html`; `/og.png` 200 `image/png`, 
 709 of 11,095,110 pixels differ (0.006 %), all inside one 30 × 43 px box (limit 0.5 %).
 The end-to-end suite against the live site (`E2E_BASE_URL=https://jamin.sasateguh.com`, chromium and
 `webkit-iphone13`): 74 passed (25.1 min).
+
+## Wallet key switches live (decision 0032)
+
+2026-12-04, Node 22 under an empty environment (`PATH=/usr/bin:/bin`) in the working tree the scheduled restage job runs from; only the result type or error name was printed: `readEnvValue('.env', …, 'dry')` with `JAMIN_KERING=1` → `WalletKeyRefused`; with no switch and `'live'` → `WalletKeyRefused` (no `JAMIN_HIDUP`); with no switch and `'dry'` → `string`. `deploy/demo-restage-cron.sh --kering` exit 0, same three-line output as the scheduled runs (`3 of 3 waiting at paid; plan stage 0 (stop: full); dry, nothing sent`). Scheduled runs at 10:20, 10:30 and 10:40 UTC after the switch commit: no `WalletKeyRefused`, nothing broadcast.
