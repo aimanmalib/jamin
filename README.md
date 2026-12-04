@@ -322,7 +322,7 @@ the intent with it is refused by the network, because the party's signature and 
 
 ```sh
 npx tsx scripts/relay.ts tx.hex intent.json          # check only
-npx tsx scripts/relay.ts tx.hex intent.json --send   # broadcast through the spending budget
+JAMIN_HIDUP=1 npx tsx scripts/relay.ts tx.hex intent.json --send   # broadcast through the spending budget
 npx tsx scripts/lifecycle.ts --network regtest --branches T --relay buyerCancel   # branch T on a regtest node
 ```
 
@@ -334,11 +334,16 @@ HD path of the same phrase, so funds stay inside the test wallet.
 ```sh
 npm run wallet -- init      # create .env with a new phrase (mode 0600); refuses if .env already has one
 npm run wallet -- address   # print the receive address and its balance
-npx tsx scripts/buy-token.ts          # quote the PUSD branch B needs from Cauldron pools; --send buys it
+npx tsx scripts/buy-token.ts          # quote the PUSD branch B needs from Cauldron pools
+JAMIN_HIDUP=1 npx tsx scripts/buy-token.ts --send   # buy it on mainnet
 ```
 
 The scripts never print the phrase or any private key. Every mainnet broadcast goes through a spending budget
 (`mainnet.budgetSats` in `config/jamin.json`) and refuses before broadcasting when the budget would be exceeded.
+Two switches are checked before the wallet key is read (decision 0032): a script that may broadcast on mainnet
+(`lifecycle-mainnet`, `relay --send`, `buy-token --send`, `contract-coins --claim`, `wallet gather`, `wallet-sweep`
+without `--dry-run`) runs only with `JAMIN_HIDUP=1`, and while `JAMIN_KERING` is set (the test configs set it) the
+repository's `.env` is not read at all. Dry runs (`--dry-run`, `--kering`, `--dry`, no `--send`) need neither.
 
 ## AI disclosure
 

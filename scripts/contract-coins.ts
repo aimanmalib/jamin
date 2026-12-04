@@ -13,7 +13,7 @@ import { readLedger, totalSpent } from '../src/budget/ledger.js';
 import { party, type Party, type PartyName } from '../src/lifecycle/context.js';
 import { readRecord } from '../src/lifecycle/record.js';
 import { childPath, deriveKey } from '../src/wallet/keys.js';
-import { readEnvValue } from '../src/wallet/env-file.js';
+import { walletPhrase } from '../src/wallet/env-file.js';
 import type { ContractCoin } from '../src/coins/classify.js';
 import { escrowRows, reconcile, type TxFlow } from '../src/coins/account.js';
 import { attach, attachWalletBranch, headerTime, sitsAt } from '../src/coins/escrows.js';
@@ -28,7 +28,7 @@ const early = earlyAt > 0 ? process.argv[earlyAt + 1] : undefined;
 const cfg = loadConfig();
 const cc = cfg.mainnet.contractCoins;
 const server = cfg.electrum.mainnet;
-const phrase = process.env[cfg.wallet.mnemonicEnv] ?? readEnvValue(join(repoRoot, cfg.wallet.envFile), cfg.wallet.mnemonicEnv);
+const phrase = walletPhrase(join(repoRoot, cfg.wallet.envFile), cfg.wallet.mnemonicEnv, claim || early ? 'live' : 'dry', 'contract-coins');
 if (!phrase) throw new Error(`${cfg.wallet.mnemonicEnv} is not set`);
 const keys = Object.fromEntries((Object.keys(ROLE_OF) as PartyName[]).map((p) =>
   [p, deriveKey(phrase, childPath(cfg.wallet.derivationBase, cfg.wallet.roles[ROLE_OF[p]])).privateKey])) as Record<PartyName, Uint8Array>;

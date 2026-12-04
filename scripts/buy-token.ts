@@ -14,7 +14,7 @@ import { readLedger, totalSpent } from '../src/budget/ledger.js';
 import { tradeFee } from '../src/lifecycle/branches.js';
 import { lockOf } from '../src/lifecycle/context.js';
 import { buildPurchase, poolsFromIndexer, verifiedPools } from '../src/swap/cauldron.js';
-import { readEnvValue } from '../src/wallet/env-file.js';
+import { walletPhrase } from '../src/wallet/env-file.js';
 import { childPath, deriveKey } from '../src/wallet/keys.js';
 
 const cfg = loadConfig();
@@ -24,7 +24,7 @@ if (!cfg.mainnet.broadcastHosts.includes(server.hostname)) {
   console.error(`refused: ${server.hostname} is not in mainnet.broadcastHosts`);
   process.exit(2);
 }
-const phrase = process.env[cfg.wallet.mnemonicEnv] ?? readEnvValue(join(repoRoot, cfg.wallet.envFile), cfg.wallet.mnemonicEnv);
+const phrase = walletPhrase(join(repoRoot, cfg.wallet.envFile), cfg.wallet.mnemonicEnv, send ? 'live' : 'dry', 'buy-token');
 if (!phrase) { console.error(`${cfg.wallet.mnemonicEnv} is not set`); process.exit(2); }
 
 const all = Object.values(cfg.wallet.roles).map((i) => deriveKey(phrase, childPath(cfg.wallet.derivationBase, i)));

@@ -20,7 +20,7 @@ import { measure } from '../src/lifecycle/inspect.js';
 import { addSteps, readRecord, writeRecord } from '../src/lifecycle/record.js';
 import { attachEscrow, branchXSteps, buyerMarksPaid, fundWallet, keysFrom } from '../src/lifecycle/third-party.js';
 import { childPath, deriveKey, newMnemonic } from '../src/wallet/keys.js';
-import { readEnvValue, writeEnvValueOnce } from '../src/wallet/env-file.js';
+import { readEnvValue, walletPhrase, writeEnvValueOnce } from '../src/wallet/env-file.js';
 
 const arg = (name: string): string | undefined => {
   const i = process.argv.indexOf(name);
@@ -40,10 +40,11 @@ const log = (m: string): void => { console.log(`[${new Date().toISOString().slic
 if (!SPA) { console.error('usage: tsx scripts/third-party-wallet.ts --cashonize <dir> [--site url] [--dry]'); process.exit(2); }
 if (tp.fundSats + tp.releaseTopUp.sats > tp.maxFundSats) { console.error('thirdPartyWallet.fundSats is above maxFundSats'); process.exit(2); }
 if (!cfg.mainnet.broadcastHosts.includes(cfg.electrum.mainnet.hostname)) { console.error('server not allowed'); process.exit(2); }
-const phrase = readEnvValue(ENV, cfg.wallet.mnemonicEnv);
+const USE = DRY ? 'dry' : 'live';
+const phrase = walletPhrase(ENV, cfg.wallet.mnemonicEnv, USE, 'third-party-wallet');
 if (!phrase) { console.error(`${cfg.wallet.mnemonicEnv} missing`); process.exit(2); }
-if (readEnvValue(ENV, tp.mnemonicEnv) === undefined) { writeEnvValueOnce(ENV, tp.mnemonicEnv, newMnemonic()); log(`${tp.mnemonicEnv} made (not printed)`); }
-const w3 = readEnvValue(ENV, tp.mnemonicEnv) ?? '';
+if (readEnvValue(ENV, tp.mnemonicEnv, USE) === undefined) { writeEnvValueOnce(ENV, tp.mnemonicEnv, newMnemonic()); log(`${tp.mnemonicEnv} made (not printed)`); }
+const w3 = readEnvValue(ENV, tp.mnemonicEnv, USE) ?? '';
 
 const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
   '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };

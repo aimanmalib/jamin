@@ -12,7 +12,7 @@ import { lockOf, party, satsAt, type Party, type PartyName } from '../src/lifecy
 import { pay } from '../src/lifecycle/mainnet.js';
 import { gather } from '../src/wallet/gather.js';
 import { childPath, deriveKey } from '../src/wallet/keys.js';
-import { readEnvValue } from '../src/wallet/env-file.js';
+import { walletPhrase, type KeyUse } from '../src/wallet/env-file.js';
 import type { Pay } from '../src/demo/stage.js';
 import { FundsShort } from '../src/demo/pool.js';
 import { ROLE_OF } from './lifecycle-mainnet.js';
@@ -38,12 +38,12 @@ export function stagingNeed(d: { sellerCoinSats: number; buyerCoinSats: number }
   return BigInt(d.sellerCoinSats + d.buyerCoinSats + 2 * FEE_MARGIN);
 }
 
-export async function mainnetNet(cfg: JaminConfig, repoRoot: string, need: bigint): Promise<MainnetNet> {
+export async function mainnetNet(cfg: JaminConfig, repoRoot: string, need: bigint, use: KeyUse): Promise<MainnetNet> {
   const server = cfg.electrum.mainnet;
   if (!cfg.mainnet.broadcastHosts.includes(server.hostname)) {
     throw new MainnetRefused(`refused: ${server.hostname} is not in mainnet.broadcastHosts`);
   }
-  const phrase = process.env[cfg.wallet.mnemonicEnv] ?? readEnvValue(join(repoRoot, cfg.wallet.envFile), cfg.wallet.mnemonicEnv);
+  const phrase = walletPhrase(join(repoRoot, cfg.wallet.envFile), cfg.wallet.mnemonicEnv, use, 'demo staging');
   if (!phrase) throw new MainnetRefused(`${cfg.wallet.mnemonicEnv} is not set`);
   const derived = (Object.keys(ROLE_OF) as PartyName[]).map((p) =>
     [p, deriveKey(phrase, childPath(cfg.wallet.derivationBase, cfg.wallet.roles[ROLE_OF[p]]))] as const);

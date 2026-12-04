@@ -9,7 +9,7 @@ import { TransactionBuilder, type NetworkProvider, type Utxo } from '@solidcash/
 import type { JaminConfig } from '../config.js';
 import { gateProvider, type PrevoutLookup } from '../budget/gate.js';
 import { lockOf, party } from '../lifecycle/context.js';
-import { readEnvValue } from './env-file.js';
+import { readEnvValue, requireLive, WalletKeyRefused } from './env-file.js';
 import { DUST_SATS } from './gather.js';
 import { childPath, deriveKey } from './keys.js';
 
@@ -94,7 +94,7 @@ function roleKey(req: SweepRequest, cfg: JaminConfig): RoleKey {
     throw new Refused(`refused: unknown role ${req.role}; known: ${[...Object.keys(roles), THIRD_PARTY_ROLE].join(', ')}`);
   }
   const from = mainnetAddress(req.from, '--from');
-  const phrase = readEnvValue(req.keyFile, env);
+  const phrase = readEnvValue(req.keyFile, env, req.dryRun ? 'dry' : 'live');
   if (!phrase) throw new Refused(`refused: the key file has no ${env} value`);
   let key: ReturnType<typeof deriveKey>;
   try {
@@ -116,6 +116,7 @@ function walletLocks(key: RoleKey, cfg: JaminConfig): Set<string> {
 
 async function run(req: SweepRequest, deps: SweepDeps): Promise<number> {
   const { cfg, out, err } = deps;
+  if (!req.dryRun) requireLive('wallet sweep'); // guard:sweep
   const key = roleKey(req, cfg);
   const to = checkDestination(req.to, key.address);
   const host = cfg.electrum.mainnet.hostname;
@@ -170,7 +171,8 @@ export async function sweep(req: SweepRequest, deps: SweepDeps): Promise<number>
     return await run(req, deps);
   } catch (e) {
     const first = (e instanceof Error ? e.message : String(e)).split('\n')[0]?.slice(0, 300) ?? '';
-    deps.err(e instanceof Refused ? first : `failed: ${first}`);
-    return e instanceof Refused ? EXIT.refused : EXIT.failed;
+    const refused = e instanceof Refused || e instanceof WalletKeyRefused;
+    deps.err(refused ? (e instanceof Refused ? first : `refused: ${first}`) : `failed: ${first}`);
+    return refused ? EXIT.refused : EXIT.failed;
   }
 }

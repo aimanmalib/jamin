@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Host cron for the demo escrow pool (decision 0021): runs scripts/demo-restage.ts on mainnet every
 # pool.restageEveryMinutes (config/demo.json; the card counts the minutes to the next staging from the same value).
-#   deploy/demo-restage-cron.sh            one run (what the crontab line calls)
+#   deploy/demo-restage-cron.sh            one run (what the crontab line calls); the only branch that exports
+#                                          JAMIN_HIDUP=1, the switch a live use of the wallet key needs (decision 0032)
 #   deploy/demo-restage-cron.sh --kering   count and plan only: nothing is sent, the ledger is not written
 #   deploy/demo-restage-cron.sh pasang     install the crontab line (idempotent; tagged # jamin-demo-restage)
 #   deploy/demo-restage-cron.sh buang      remove that line again (the way back)
@@ -41,7 +42,7 @@ case "${1:-run}" in
     rc=0; /home/claude/bin/cron-buang-tag "$TAG" || rc=$?
     case $rc in 0) echo "removed the $TAG line"; exit 0 ;; 3) exit 0 ;; *) echo "cron-buang-tag failed (rc $rc); crontab left as it was"; exit "$rc" ;; esac ;;
   --kering) extra=(--kering) ;;
-  run) extra=() ;;
+  run) extra=(); export JAMIN_HIDUP=1 ;;
   *) echo "usage: demo-restage-cron.sh [--kering|pasang|buang]"; exit 2 ;;
 esac
 

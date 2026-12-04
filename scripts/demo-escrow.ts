@@ -44,7 +44,7 @@ async function chosenNet(): Promise<Net & { close?: () => Promise<void> }> {
   if (network === 'mock') return mockNet();
   if (network === 'regtest') return regtestNet(cfg);
   const recordFile = `${repoRoot}${cfg.mainnetExamples}`;
-  const m = await mainnetNet(cfg, repoRoot, stagingNeed(demo));
+  const m = await mainnetNet(cfg, repoRoot, stagingNeed(demo), 'live');
   const close = async (): Promise<void> => { await m.electrum.disconnect(); };
   const earlier = latestDemo(readRecord(recordFile));
   if (earlier?.address) {

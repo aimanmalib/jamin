@@ -16,7 +16,7 @@ import { gateProvider } from '../src/budget/gate.js';
 import { lockOf } from '../src/lifecycle/context.js';
 import { regtestRpc } from '../src/lifecycle/regtest.js';
 import { RelayRefused, checkRelay, relay, type RelayIntent } from '../src/relay/relay.js';
-import { readEnvValue } from '../src/wallet/env-file.js';
+import { walletPhrase } from '../src/wallet/env-file.js';
 import { childPath, deriveKey } from '../src/wallet/keys.js';
 
 const args = process.argv.slice(2);
@@ -61,7 +61,7 @@ if (!cfg.mainnet.broadcastHosts.includes(server.hostname)) {
   console.error(`refused: ${server.hostname} is not in mainnet.broadcastHosts`);
   process.exit(2);
 }
-const phrase = process.env[cfg.wallet.mnemonicEnv] ?? readEnvValue(join(repoRoot, cfg.wallet.envFile), cfg.wallet.mnemonicEnv);
+const phrase = walletPhrase(join(repoRoot, cfg.wallet.envFile), cfg.wallet.mnemonicEnv, 'live', 'relay');
 if (!phrase) { console.error(`${cfg.wallet.mnemonicEnv} is not set`); process.exit(2); }
 const walletLocks = new Set(Object.values(cfg.wallet.roles)
   .map((i) => binToHex(lockOf(deriveKey(phrase, childPath(cfg.wallet.derivationBase, i)).address))));

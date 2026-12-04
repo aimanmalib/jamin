@@ -33,8 +33,13 @@ beforeEach(() => {
   writeEnvValueOnce(keyFile, cfg.wallet.mnemonicEnv, phrase);
   ledgerFile = join(dir, 'ledger.json');
   outside = keyOf(newMnemonic(), 'seller').address;
+  // The live cases below run as an operator would (decision 0032); the refusal without it has its own case.
+  vi.stubEnv('JAMIN_HIDUP', '1');
 });
-afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(dir, { recursive: true, force: true });
+});
 
 /** What a run printed, the exit code, how often it connected, and the raw transactions the network was sent. */
 interface Run { rc: number; out: string[]; err: string[]; connects: number; sent: string[] }
@@ -77,6 +82,26 @@ describe('wallet sweep', { timeout: 120_000 }, () => {
     const missing = await sweepOn(['--key-file', join(dir, 'none'), '--role', 'buyer', '--from', buyer, '--to', outside],
       buyer, [coin(50_000n)]);
     expect([missing.rc, missing.connects, missing.out]).toEqual([EXIT.refused, 0, []]);
+  });
+
+  it('live run without JAMIN_HIDUP is refused before the key file is read and never connects', async () => {
+    vi.stubEnv('JAMIN_HIDUP', '');
+    const seller = keyOf(phrase, 'seller').address;
+    const noFile = ['--key-file', join(dir, 'none'), '--role', 'seller', '--from', seller, '--to', outside];
+    const r = await sweepOn(noFile, seller, [coin(50_000n)]);
+    expect(r.rc).toBe(EXIT.refused);
+    expect(r.err).toHaveLength(1);
+    expect(r.err[0]).toMatch(/JAMIN_HIDUP/);
+    expect(r.err[0]).not.toMatch(/no \S+ value/);
+    expect([r.connects, r.out, r.sent]).toEqual([0, [], []]);
+    vi.stubEnv('JAMIN_HIDUP', 'yes');
+    const notOne = await sweepOn(args('seller', seller, outside), seller, [coin(50_000n)]);
+    expect([notOne.rc, notOne.connects, notOne.sent]).toEqual([EXIT.refused, 0, []]);
+    // The dry run is unchanged: it needs no switch.
+    vi.stubEnv('JAMIN_HIDUP', '');
+    const dry = await sweepOn(args('seller', seller, outside, '--cuba'), seller, [coin(50_000n)]);
+    expect([dry.rc, dry.sent]).toEqual([EXIT.ok, []]);
+    expect(readLedger(ledgerFile).entries).toEqual([]);
   });
 
   it('refuses a destination that is the source (either form), not mainnet, or not a cashaddr', async () => {

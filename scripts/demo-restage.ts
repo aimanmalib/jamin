@@ -84,7 +84,7 @@ async function mainnetSide(): Promise<Side> {
     // opens it with need 0, so a wallet too short to stage still gets the demo keys' spare coins back.
     payer: async (need) => {
       if (wallet && need > 0n) { await wallet.electrum.disconnect(); wallet = undefined; }
-      wallet ??= await mainnetNet(cfg, repoRoot, need);
+      wallet ??= await mainnetNet(cfg, repoRoot, need, dry ? 'dry' : 'live');
       return { provider: wallet.provider, prefix: 'bitcoincash', pay: wallet.pay, returnAddress: wallet.returnAddress,
         node: wallet.node };
     },

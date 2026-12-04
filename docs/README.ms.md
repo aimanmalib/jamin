@@ -98,6 +98,13 @@ npm run e2e          # Playwright: Chromium desktop dan WebKit iPhone 13 terhada
 bash scripts/regtest-node.sh start && npm run lifecycle -- --network regtest   # kelima-lima cabang di regtest (Docker)
 ```
 
+Dompet ujian mainnet dilindungi dua suis yang disemak sebelum kunci dibaca (keputusan 0032): skrip yang boleh menyiar
+transaksi di mainnet (`lifecycle-mainnet`, `relay --send`, `buy-token --send`, `contract-coins --claim`, `wallet gather`,
+`wallet-sweep` tanpa `--cuba`) hanya berjalan dengan `JAMIN_HIDUP=1`, contohnya
+`JAMIN_HIDUP=1 npx tsx scripts/buy-token.ts --send`. Selagi `JAMIN_KERING` ditetapkan (konfigurasi ujian menetapkannya),
+`.env` repositori tidak dibaca langsung. Larian kering (`--cuba`, `--kering`, `--dry`, tanpa `--send`) tidak memerlukan
+kedua-duanya.
+
 ## Pendedahan AI
 
 Kod dan dokumen dalam repositori ini ditulis oleh ejen pengekodan AI. Pemilik projek memilih masalah, menetapkan

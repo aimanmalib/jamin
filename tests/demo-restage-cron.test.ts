@@ -31,6 +31,11 @@ describe('demo-restage-cron.sh crontab edits (static)', () => {
     expect(script).toContain(`TAG='${TAG}'`);
     expect(script).toContain('line="*/$every * * * * $HERE/demo-restage-cron.sh >> $REPO/state/demo-restage.log 2>&1 $TAG"');
   });
+  it('exports JAMIN_HIDUP=1 in the run branch only (decision 0032)', () => {
+    const lines = code.filter((l) => l.includes('JAMIN_HIDUP'));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/^\s*run\)\s.*\bexport JAMIN_HIDUP=1\s*;;/);
+  });
   it('passes bash -n', () => {
     execFileSync('bash', ['-n', scriptPath]);
   });
@@ -98,5 +103,45 @@ describe.skipIf(!tools || oldPattern)('demo-restage-cron.sh on a fake crontab', 
     expect(t.run('pasang').status).toBe(2);
     expect(t.run('buang').status).toBe(2);
     expect(t.shim()).toBe(false);
+  });
+});
+
+const flock = ['/usr/bin/flock', '/bin/flock'].some((p) => existsSync(p));
+
+describe.skipIf(!flock)('demo-restage-cron.sh live switch (decision 0032)', () => {
+  const dirs: string[] = [];
+  afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
+
+  /** Runs the script with a fake NODE_BIN that writes the JAMIN_* variables it was given; the caller sets no JAMIN_HIDUP. */
+  function jaminEnvSeenByNode(arg: string): { status: number | null; seen: string[]; output: string } {
+    const root = mkdtempSync(join(tmpdir(), 'jamin-cron-env-'));
+    dirs.push(root);
+    mkdirSync(join(root, 'repo/deploy'), { recursive: true });
+    copyFileSync(scriptPath, join(root, 'repo/deploy/demo-restage-cron.sh'));
+    chmodSync(join(root, 'repo/deploy/demo-restage-cron.sh'), 0o755);
+    const seen = join(root, 'seen.txt');
+    const node = join(root, 'node');
+    writeFileSync(node, `#!/bin/sh\nif [ "$1" = "-p" ]; then echo 22; exit 0; fi\nenv | grep '^JAMIN_' > "${seen}"\nexit 0\n`);
+    chmodSync(node, 0o755);
+    writeFileSync(join(root, 'repo/deploy/hos.env'), `NODE_BIN=${node}\n`);
+    const env = Object.fromEntries(Object.entries(process.env)
+      .filter(([k, v]) => !k.startsWith('GIT_') && !k.startsWith('CRON_') && k !== 'JAMIN_HIDUP' && v !== undefined)) as Record<string, string>;
+    const r = spawnSync(join(root, 'repo/deploy/demo-restage-cron.sh'), arg ? [arg] : [], { env, encoding: 'utf8' });
+    const text = existsSync(seen) ? readFileSync(seen, 'utf8') : '';
+    return { status: r.status, seen: text.split('\n').filter(Boolean), output: r.stdout + r.stderr };
+  }
+
+  it('a plain run (the crontab line) hands JAMIN_HIDUP=1 to node', () => {
+    for (const arg of ['', 'run']) {
+      const r = jaminEnvSeenByNode(arg);
+      expect(r.status, r.output).toBe(0);
+      expect(r.seen).toContain('JAMIN_HIDUP=1');
+    }
+  });
+  it('--kering hands no JAMIN_HIDUP to node', () => {
+    const r = jaminEnvSeenByNode('--kering');
+    expect(r.status, r.output).toBe(0);
+    expect(r.output).toMatch(/demo restage --kering/);
+    expect(r.seen.filter((l) => l.startsWith('JAMIN_HIDUP='))).toEqual([]);
   });
 });

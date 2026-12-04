@@ -5,7 +5,7 @@
 import { join } from 'node:path';
 import { loadConfig, repoRoot, type Role } from '../src/config.js';
 import { childPath, deriveKey, newMnemonic } from '../src/wallet/keys.js';
-import { readEnvValue, writeEnvValueOnce } from '../src/wallet/env-file.js';
+import { readEnvValue, walletPhrase, writeEnvValueOnce, type KeyUse } from '../src/wallet/env-file.js';
 import { fetchBalance } from '../src/wallet/electrum.js';
 import { gatherToSeller } from './wallet-gather.js';
 
@@ -13,15 +13,15 @@ const config = loadConfig();
 const envFile = join(repoRoot, config.wallet.envFile);
 const key = config.wallet.mnemonicEnv;
 
-function mnemonic(): string {
-  const value = process.env[key] ?? readEnvValue(envFile, key);
+function mnemonic(use: KeyUse, what: string): string {
+  const value = walletPhrase(envFile, key, use, what);
   if (!value) throw new Error(`${key} is not set; run: npm run wallet -- init`);
   return value;
 }
 
 async function main(command: string | undefined): Promise<void> {
   if (command === 'init') {
-    if (readEnvValue(envFile, key) !== undefined) {
+    if (readEnvValue(envFile, key, 'dry') !== undefined) {
       console.log(`${key} already exists in ${config.wallet.envFile}; nothing to do.`);
       return;
     }
@@ -30,7 +30,7 @@ async function main(command: string | undefined): Promise<void> {
     return;
   }
   if (command === 'address') {
-    const phrase = mnemonic();
+    const phrase = mnemonic('dry', 'wallet address');
     const base = config.wallet.derivationBase;
     const receive = deriveKey(phrase, childPath(base, config.wallet.receiveIndex));
     console.log(`receive ${receive.path} ${receive.address}`);
@@ -44,7 +44,7 @@ async function main(command: string | undefined): Promise<void> {
     return;
   }
   if (command === 'gather') {
-    process.exitCode = await gatherToSeller(mnemonic());
+    process.exitCode = await gatherToSeller(mnemonic('live', 'wallet gather'));
     return;
   }
   throw new Error('usage: npm run wallet -- init | address [--offline] | gather');

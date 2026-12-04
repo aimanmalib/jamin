@@ -17,7 +17,7 @@ import { runBranches } from '../src/lifecycle/mainnet-run.js';
 import { addSteps, loadPending, readRecord, unmined, withHeights, writeRecord } from '../src/lifecycle/record.js';
 import { childPath, deriveKey } from '../src/wallet/keys.js';
 import { relayProcess } from './relay-process.js';
-import { readEnvValue } from '../src/wallet/env-file.js';
+import { walletPhrase } from '../src/wallet/env-file.js';
 
 export const ROLE_OF: Record<PartyName, Role> = {
   seller: 'seller', buyer: 'buyer', arbitrator: 'arbitrator', arbiterB: 'arbiterB', arbiterC: 'arbiterC',
@@ -76,7 +76,7 @@ export async function mainnetRun(wanted: string[], relay = ''): Promise<number> 
     console.error(`refused: ${server.hostname} is not in mainnet.broadcastHosts`);
     return 2;
   }
-  const phrase = process.env[cfg.wallet.mnemonicEnv] ?? readEnvValue(join(repoRoot, cfg.wallet.envFile), cfg.wallet.mnemonicEnv);
+  const phrase = walletPhrase(join(repoRoot, cfg.wallet.envFile), cfg.wallet.mnemonicEnv, 'live', 'lifecycle-mainnet');
   if (!phrase) { console.error(`${cfg.wallet.mnemonicEnv} is not set; run: npm run wallet -- init`); return 2; }
   const derived = Object.fromEntries((Object.keys(ROLE_OF) as PartyName[]).map((p) =>
     [p, deriveKey(phrase, childPath(cfg.wallet.derivationBase, cfg.wallet.roles[ROLE_OF[p]]))])) as
