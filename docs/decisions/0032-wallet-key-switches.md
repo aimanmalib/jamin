@@ -44,8 +44,11 @@ reading the real key.
 
 ## Consequences
 
-- A test cannot read the real key, even with a guard line deleted in a mutation run: `tests/env-guard.test.ts` mocks
-  the file system for the repository key file only and counts its reads.
+- A test cannot read the real key, even with a guard line or a mock deleted in a mutation run: `tests/env-guard.test.ts`
+  mocks the repository root to a temporary folder holding a canary key file and never names the real `.env`. Without
+  the root mock its `beforeAll` stops the file before any switch is cleared; with that check deleted too, the most a
+  test can read is the canary. Expected values are compared as booleans, so a failing assertion prints no key value.
+  `node:fs` is wrapped only to count reads of the canary file.
 - A caller that broadcasts without `JAMIN_HIDUP=1` stops with exit code 2 and the switch named; no coins move.
 
 ## The way back
