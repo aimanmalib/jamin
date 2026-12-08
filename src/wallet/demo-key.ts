@@ -4,7 +4,7 @@
 // not valid JSON.
 import { existsSync, readFileSync } from 'node:fs';
 import { binToHex } from '@bitauth/libauth';
-import { DEMO_ROLES, demoKey, type DemoKey, type DemoRole } from '../demo/config.js';
+import { DEMO_ROLES, demoKey, type DemoKey, type DemoRole, type Prefix } from '../demo/config.js';
 import { lockOf } from '../lifecycle/context.js';
 
 /** Prefix of the sweep roles that name a demo key. */
@@ -42,11 +42,11 @@ function readKeys(file: string): Record<string, unknown> {
 }
 
 /** One demo key, checked with demoKey; the error names the role, not the value. */
-function checked(keys: Record<string, unknown>, r: DemoRole): DemoKey {
+function checked(keys: Record<string, unknown>, r: DemoRole, prefix: Prefix = 'bitcoincash'): DemoKey {
   const hex = keys[r];
   if (typeof hex !== 'string') throw new DemoKeyRefused(`the demo key file has no keys.${r} value`);
   try {
-    return demoKey(hex, 'bitcoincash');
+    return demoKey(hex, prefix);
   } catch {
     throw new DemoKeyRefused(`keys.${r} in the demo key file is not a valid demo key`);
   }
@@ -65,4 +65,11 @@ export function readDemoKey(file: string, r: DemoRole): DemoSweepKey {
   const own = checked(keys, r);
   const locks = new Set(DEMO_ROLES.map((x) => binToHex(lockOf(checked(keys, x).address))));
   return { privateKey: own.privateKey, address: own.address, locks };
+}
+
+/** Every demo key in `file` (the escrow recovery signs with two of them, decision 0034), with the locks of all five. */
+export function readDemoKeys(file: string, prefix: Prefix): { keys: Record<DemoRole, DemoKey>; locks: Set<string> } {
+  const raw = readKeys(file);
+  const keys = Object.fromEntries(DEMO_ROLES.map((r) => [r, checked(raw, r, prefix)])) as Record<DemoRole, DemoKey>;
+  return { keys, locks: new Set(DEMO_ROLES.map((r) => binToHex(lockOf(keys[r].address)))) };
 }
