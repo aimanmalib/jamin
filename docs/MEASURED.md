@@ -1042,3 +1042,25 @@ The end-to-end suite against the live site (`E2E_BASE_URL=https://jamin.sasategu
 ## Wallet key switches live (decision 0032)
 
 2026-12-04, Node 22 under an empty environment (`PATH=/usr/bin:/bin`) in the working tree the scheduled restage job runs from; only the result type or error name was printed: `readEnvValue('.env', …, 'dry')` with `JAMIN_KERING=1` → `WalletKeyRefused`; with no switch and `'live'` → `WalletKeyRefused` (no `JAMIN_HIDUP`); with no switch and `'dry'` → `string`. `deploy/demo-restage-cron.sh --kering` exit 0, same three-line output as the scheduled runs (`3 of 3 waiting at paid; plan stage 0 (stop: full); dry, nothing sent`). Scheduled runs at 10:20, 10:30 and 10:40 UTC after the switch commit: no `WalletKeyRefused`, nothing broadcast.
+
+## Demo key sweep and escrow recovery dry run (decisions 0033, 0034)
+
+2026-12-08, `--dry-run` from the repository root with Node 22 under an empty environment (`PATH=/usr/bin:/bin`), no
+`JAMIN_HIDUP`; nothing broadcast, the ledger's sha256 the same before and after. Both commands exit 0; the log holds
+no transaction id.
+Demo seller key (`wallet-sweep --role demo-seller`, to the test wallet's arbitrator address): 6 plain coins,
+18,000 sats, fee 890 sats, 890 bytes, 17,110 sats out.
+Escrow recovery (`demo-recover`, escrows from the repository's demo records): 5 escrows, 2 `released` (skipped, no
+transaction), 3 `paid`. Each of the 3 `paid` escrows, priced on its own against the same seller coins:
+
+| Escrow | Function | Bytes | Network fee | Recovered to seller | Net | Locked |
+|---|---|---|---|---|---|---|
+| `p0ezv5z7…` | `buyerCancel` | 7,470 | 7,472 sats | 5,546 sats | −3,126 sats | 5,800 sats |
+| `pvhyrzhr…` | `buyerCancel` | 7,470 | 7,472 sats | 5,546 sats | −3,126 sats | 5,800 sats |
+| `p072s8ax…` | `buyerCancel` | 7,470 | 7,472 sats | 5,546 sats | −3,126 sats | 5,800 sats |
+
+Net = recovered − network fee − 1,200 sats the cancel adds to the contract output from the seller's coins
+(5,546 − 7,472 − 1,200). Locked = data NFT and reserve, 1,200 sats of it added by the cancel. Every `paid` escrow
+has a negative net, so a live run refuses all three (exit 3) unless `--accept-loss` is given. The SDK printed its
+known `STB debug() best-effort error: ... NotBuyer` line once per cancel (see the «Regtest (real consensus limits)» notes); the
+transactions were still built and signed.
