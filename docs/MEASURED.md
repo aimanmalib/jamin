@@ -1064,3 +1064,12 @@ Net = recovered − network fee − 1,200 sats the cancel adds to the contract o
 has a negative net, so a live run refuses all three (exit 3) unless `--accept-loss` is given. The SDK printed its
 known `STB debug() best-effort error: ... NotBuyer` line once per cancel (see the «Regtest (real consensus limits)» notes); the
 transactions were still built and signed.
+
+## Token sweep dry run (decision 0035)
+
+2026-12-08, `wallet-sweep --tokens --role seller --dry-run` from the repository root with Node 22 under an empty
+environment (`PATH=/usr/bin:/bin`), no `JAMIN_HIDUP`, to a token-aware (`z…`) address outside the test wallet;
+nothing broadcast, the ledger's sha256 the same before and after. Exit 0; the output holds no transaction id.
+Inputs: 1 token coin (1,200 sats, PUSD 0.10) and 1 plain coin added (149,751 sats, the largest, because 1,200 sats
+cannot pay the token output and the fee). Output: one token output, PUSD 0.10 with 150,590 sats; fee 361 sats,
+361 bytes, no change (1,200 + 149,751 = 150,590 + 361). The seller's other plain coins stay for the plain sweep.
