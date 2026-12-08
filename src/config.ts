@@ -66,6 +66,8 @@ export interface JaminConfig {
     /** Electrum servers a mainnet run may broadcast through; the run refuses any other. */
     broadcastHosts: string[];
     feeRateSatsPerByte: number;
+    /** Satoshis each token output of a token sweep carries (decision 0035); any surplus goes to the first one. */
+    sweepTokenOutputSats: number;
     /** Satoshis of the output-0 coin each deployment spends for its CashToken genesis; the change returns. */
     genesisCoinSats: number;
     /** Satoshis the buyer and the arbitrator keep for their own transaction fees and the dispute fee. */

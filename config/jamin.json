@@ -68,6 +68,7 @@
       "bch.imaginary.cash"
     ],
     "feeRateSatsPerByte": 1,
+    "sweepTokenOutputSats": 1000,
     "genesisCoinSats": 50000,
     "partyFloatSats": 40000,
     "tokenAmount": 10,

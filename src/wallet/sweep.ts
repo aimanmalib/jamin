@@ -2,7 +2,7 @@
 // demo key, decision 0033) to an address outside it, in one P2PKH transaction (decision 0030). The phrase is read from the key file the caller names and nowhere else; the derived
 // address must be the `from` address the caller expects; the broadcast goes only through a host in
 // mainnet.broadcastHosts and only behind the spending gate. A dry run builds and signs the same transaction and prints
-// it without broadcasting. Token coins are reported and left where they are. Nothing written to stdout or stderr is
+// it without broadcasting. Token coins are reported and left where they are (`--tokens` moves them, decision 0035). Nothing written to stdout or stderr is
 // built from the phrase or a key; on a live run stdout carries the txid alone.
 import { binToHex, cashAddressToLockingBytecode, decodeCashAddress } from '@bitauth/libauth';
 import { TransactionBuilder, type NetworkProvider, type Utxo } from '@solidcash/solidcash';
@@ -24,6 +24,8 @@ export interface SweepRequest {
   from: string;
   to: string;
   dryRun: boolean;
+  /** Move the token coins instead of the plain ones (decision 0035). */
+  tokens?: boolean;
 }
 
 export interface Connection { provider: NetworkProvider; close: () => Promise<void> }
@@ -41,12 +43,12 @@ export interface SweepDeps {
 }
 
 /** Thrown for a request the sweep refuses before it touches the network. */
-class Refused extends Error {}
+export class Refused extends Error {}
 
 const PREFIX = 'bitcoincash:';
 const bare = (a: string): string => a.trim().toLowerCase().replace(/^bitcoincash:/, '');
 /** Locking bytecode of a cashaddr as hex (plain and token forms agree), or the text itself when it does not decode. */
-const lockHex = (a: string): string => {
+export const lockHex = (a: string): string => {
   const l = cashAddressToLockingBytecode(a);
   return typeof l === 'string' ? a : binToHex(l.bytecode);
 };
@@ -89,7 +91,7 @@ function walletOf(role: string, cfg: JaminConfig): { env: string; roles: Record<
 }
 
 /** The key to sweep, its address, and the locks of every address of its wallet (the gate credits coins paid back). */
-interface RoleKey { privateKey: Uint8Array; address: string; locks: Set<string> }
+export interface RoleKey { privateKey: Uint8Array; address: string; locks: Set<string> }
 
 /** Every role the command knows: the test wallet's, the third-party wallet's and the demo keys' (decision 0033). */
 const knownRoles = (cfg: JaminConfig): string[] =>
@@ -110,7 +112,7 @@ function demoRoleKey(req: SweepRequest, r: DemoRole, from: string): RoleKey {
 }
 
 /** The role key, after checking that its address is the `from` address the caller expects. */
-function roleKey(req: SweepRequest, cfg: JaminConfig): RoleKey {
+export function roleKey(req: SweepRequest, cfg: JaminConfig): RoleKey {
   const demo = demoRoleOf(req.role);
   const { env, roles } = walletOf(req.role, cfg);
   if (!demo && !Object.hasOwn(roles, req.role)) {
@@ -134,13 +136,18 @@ function roleKey(req: SweepRequest, cfg: JaminConfig): RoleKey {
   return { privateKey: key.privateKey, address: key.address, locks };
 }
 
+/** Refuses unless the configured Electrum server is one of mainnet.broadcastHosts. */
+export function checkHost(cfg: JaminConfig): void {
+  const host = cfg.electrum.mainnet.hostname;
+  if (!cfg.mainnet.broadcastHosts.includes(host)) throw new Refused(`refused: ${host} is not in mainnet.broadcastHosts`);
+}
+
 async function run(req: SweepRequest, deps: SweepDeps): Promise<number> {
   const { cfg, out, err } = deps;
   if (!req.dryRun) requireLive('wallet sweep'); // guard:sweep
   const key = roleKey(req, cfg);
   const to = checkDestination(req.to, key.address);
-  const host = cfg.electrum.mainnet.hostname;
-  if (!cfg.mainnet.broadcastHosts.includes(host)) throw new Refused(`refused: ${host} is not in mainnet.broadcastHosts`);
+  checkHost(cfg);
   // A live run reports on stderr so that stdout is the txid alone. A dry run keeps its report and prints it on stdout
   // only when it succeeds; a failure leaves stdout empty and gets the report on stderr.
   const kept: string[] = [];
@@ -187,8 +194,13 @@ async function run(req: SweepRequest, deps: SweepDeps): Promise<number> {
 
 /** Runs one sweep and returns the exit code; every failure is one line on stderr and nothing on stdout. */
 export async function sweep(req: SweepRequest, deps: SweepDeps): Promise<number> {
+  return guarded(deps, () => run(req, deps));
+}
+
+/** Runs `body`; a refusal becomes one stderr line and exit 2, any other error one line and exit 1. */
+export async function guarded(deps: Pick<SweepDeps, 'err'>, body: () => Promise<number>): Promise<number> {
   try {
-    return await run(req, deps);
+    return await body();
   } catch (e) {
     const first = (e instanceof Error ? e.message : String(e)).split('\n')[0]?.slice(0, 300) ?? '';
     const refused = e instanceof Refused || e instanceof WalletKeyRefused;
