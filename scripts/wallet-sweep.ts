@@ -1,8 +1,10 @@
-// Sweep one role address of the test wallet to an outside address (decision 0030). Run from the repository root:
+// Sweep one role address of the test wallet, or one demo key (decision 0033), to an outside address (decision 0030).
+// Run from the repository root:
 //   node --import tsx scripts/wallet-sweep.ts --key-file <path> --role <role> --from <cashaddr> --to <cashaddr> [--dry-run]
 // `--peranan` is an alias of `--role` and `--cuba` of `--dry-run` (the Malay words the owner uses). Exit codes:
 // 0 swept (stdout = the txid alone) or dry run printed, 1 failed (network, broadcast, budget), 2 refused before any
 // network call (arguments, key file, address mismatch, host), 3 nothing to sweep. Never prints the phrase or a key.
+// A `demo-<role>` role reads `keys.<role>` from a JSON key file shaped like config/demo.json.
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';

@@ -1,5 +1,5 @@
-// Moves every plain BCH coin of one role address of the test wallet (or of the third-party wallet) to an address outside it, in one P2PKH
-// transaction (decision 0030). The phrase is read from the key file the caller names and nowhere else; the derived
+// Moves every plain BCH coin of one role address of the test wallet (or of the third-party wallet, or of one public
+// demo key, decision 0033) to an address outside it, in one P2PKH transaction (decision 0030). The phrase is read from the key file the caller names and nowhere else; the derived
 // address must be the `from` address the caller expects; the broadcast goes only through a host in
 // mainnet.broadcastHosts and only behind the spending gate. A dry run builds and signs the same transaction and prints
 // it without broadcasting. Token coins are reported and left where they are. Nothing written to stdout or stderr is
@@ -12,6 +12,8 @@ import { lockOf, party } from '../lifecycle/context.js';
 import { readEnvValue, requireLive, WalletKeyRefused } from './env-file.js';
 import { DUST_SATS } from './gather.js';
 import { childPath, deriveKey } from './keys.js';
+import { DemoKeyRefused, demoRoleOf, demoSweepRoles, readDemoKey } from './demo-key.js';
+import type { DemoRole } from '../demo/config.js';
 
 /** Exit codes of the sweep command. */
 export const EXIT = { ok: 0, failed: 1, refused: 2, nothing: 3 } as const;
@@ -43,6 +45,11 @@ class Refused extends Error {}
 
 const PREFIX = 'bitcoincash:';
 const bare = (a: string): string => a.trim().toLowerCase().replace(/^bitcoincash:/, '');
+/** Locking bytecode of a cashaddr as hex (plain and token forms agree), or the text itself when it does not decode. */
+const lockHex = (a: string): string => {
+  const l = cashAddressToLockingBytecode(a);
+  return typeof l === 'string' ? a : binToHex(l.bytecode);
+};
 
 /** The mainnet cashaddr `a` with its prefix, or a refusal naming the argument. */
 export function mainnetAddress(a: string, what: string): string {
@@ -56,11 +63,7 @@ export function mainnetAddress(a: string, what: string): string {
 /** Checks the destination: a mainnet cashaddr whose locking bytecode differs from the source's. */
 export function checkDestination(to: string, from: string): string {
   const dest = mainnetAddress(to, '--to');
-  const lock = (a: string): string => {
-    const l = cashAddressToLockingBytecode(a);
-    return typeof l === 'string' ? a : binToHex(l.bytecode);
-  };
-  if (lock(dest) === lock(from)) throw new Refused('refused: destination is the source address');
+  if (lockHex(dest) === lockHex(from)) throw new Refused('refused: destination is the source address');
   return dest;
 }
 
@@ -85,15 +88,36 @@ function walletOf(role: string, cfg: JaminConfig): { env: string; roles: Record<
   return { env: cfg.wallet.mnemonicEnv, roles: cfg.wallet.roles as Record<string, number> };
 }
 
-interface RoleKey { phrase: string; privateKey: Uint8Array; address: string; roles: Record<string, number> }
+/** The key to sweep, its address, and the locks of every address of its wallet (the gate credits coins paid back). */
+interface RoleKey { privateKey: Uint8Array; address: string; locks: Set<string> }
+
+/** Every role the command knows: the test wallet's, the third-party wallet's and the demo keys' (decision 0033). */
+const knownRoles = (cfg: JaminConfig): string[] =>
+  [...Object.keys(cfg.wallet.roles), THIRD_PARTY_ROLE, ...demoSweepRoles()];
+
+/** A demo key from the JSON key file (decision 0033), after checking that its address is `from`. */
+function demoRoleKey(req: SweepRequest, r: DemoRole, from: string): RoleKey {
+  let key: ReturnType<typeof readDemoKey>;
+  try {
+    key = readDemoKey(req.keyFile, r);
+  } catch (e) {
+    throw new Refused(`refused: ${e instanceof DemoKeyRefused ? e.message : 'the demo key file cannot be read'}`);
+  }
+  if (lockHex(key.address) !== lockHex(from)) {
+    throw new Refused(`refused: derived address does not match --from (derived ${key.address} for ${req.role})`);
+  }
+  return key;
+}
 
 /** The role key, after checking that its address is the `from` address the caller expects. */
 function roleKey(req: SweepRequest, cfg: JaminConfig): RoleKey {
+  const demo = demoRoleOf(req.role);
   const { env, roles } = walletOf(req.role, cfg);
-  if (!Object.hasOwn(roles, req.role)) {
-    throw new Refused(`refused: unknown role ${req.role}; known: ${[...Object.keys(roles), THIRD_PARTY_ROLE].join(', ')}`);
+  if (!demo && !Object.hasOwn(roles, req.role)) {
+    throw new Refused(`refused: unknown role ${req.role}; known: ${knownRoles(cfg).join(', ')}`);
   }
   const from = mainnetAddress(req.from, '--from');
+  if (demo) return demoRoleKey(req, demo, from);
   const phrase = readEnvValue(req.keyFile, env, req.dryRun ? 'dry' : 'live');
   if (!phrase) throw new Refused(`refused: the key file has no ${env} value`);
   let key: ReturnType<typeof deriveKey>;
@@ -105,13 +129,9 @@ function roleKey(req: SweepRequest, cfg: JaminConfig): RoleKey {
   if (bare(key.address) !== bare(from) && bare(key.tokenAddress) !== bare(from)) {
     throw new Refused(`refused: derived address does not match --from (derived ${key.address} for ${req.role})`);
   }
-  return { phrase, privateKey: key.privateKey, address: key.address, roles };
-}
-
-/** Locks of every role address of the key's wallet, so the gate credits coins paid back into that wallet. */
-function walletLocks(key: RoleKey, cfg: JaminConfig): Set<string> {
-  return new Set(Object.values(key.roles).map((i) =>
-    binToHex(lockOf(deriveKey(key.phrase, childPath(cfg.wallet.derivationBase, i)).address))));
+  const locks = new Set(Object.values(roles).map((i) =>
+    binToHex(lockOf(deriveKey(phrase, childPath(cfg.wallet.derivationBase, i)).address))));
+  return { privateKey: key.privateKey, address: key.address, locks };
 }
 
 async function run(req: SweepRequest, deps: SweepDeps): Promise<number> {
@@ -130,7 +150,7 @@ async function run(req: SweepRequest, deps: SweepDeps): Promise<number> {
   try {
     const provider = gateProvider(conn.provider, {
       ledgerFile: deps.ledgerFile, budgetSats: cfg.mainnet.budgetSats, note: `wallet sweep ${req.role}`,
-      walletLocks: walletLocks(key, cfg),
+      walletLocks: key.locks,
       ...(deps.prevout ? { prevout: deps.prevout } : {}),
     });
     const plan = sweepPlan(await conn.provider.getUtxos(key.address));
