@@ -15,7 +15,7 @@ import { artifact } from '../sim/load.js';
 import { config } from '../data/config.js';
 import { demoEscrowAddresses } from '../data/examples.js';
 import { demoMode, type DemoMode } from './mode.js';
-import { candidates, fetchPool, pickReady, type PoolInfo } from './pick.js';
+import { candidates, canPayRelease, fetchPool, pickReady, type PoolInfo } from './pick.js';
 
 export const demo = demoRaw as DemoConfig;
 
@@ -53,7 +53,9 @@ export async function statusOf(t: DemoTarget): Promise<DemoStatus> {
   return demoStatus(await attachDemo(t.provider, await artifact('JaminEscrow'), t.parties, t.address));
 }
 
-export interface Offer { target: DemoTarget; status: DemoStatus; addresses: string[]; pool?: PoolInfo }
+export interface Offer { target: DemoTarget; status: DemoStatus; addresses: string[]; pool?: PoolInfo;
+  /** False when the demo seller has no coins left for the network fee: the escrow waits, but cannot be released here. */
+  payable: boolean }
 
 /** Every demo escrow address the card may offer (recorded ones, then the pool's list), and the pool's list file. */
 export async function demoAddresses(): Promise<{ addresses: string[]; pool: PoolInfo }> {
@@ -71,13 +73,16 @@ export async function offer(mode = demoMode(), exclude: ReadonlySet<string> = ne
   if (mode === 'mock') {
     if (exclude.size > 0) return undefined;
     const target = await mockTarget();
-    return { target, status: await statusOf(target), addresses: [target.address] };
+    return { target, status: await statusOf(target), addresses: [target.address], payable: true };
   }
   const found = addresses ? { addresses, pool: await fetchPool(demo.pool.indexPath) } : await demoAddresses();
   const base = { mode, provider: mainnetProvider(), parties: parties('bitcoincash') };
   const picked = await pickReady(found.addresses, (address) => statusOf({ ...base, address }), exclude);
-  return picked && { target: { ...base, address: picked.address }, status: picked.status, addresses: found.addresses,
-    pool: found.pool };
+  if (!picked) return undefined;
+  const payable = picked.status === 'paid'
+    && canPayRelease(await base.provider.getUtxos(base.parties.keys.seller.address), demo.feeCoinSats);
+  return { target: { ...base, address: picked.address }, status: picked.status, addresses: found.addresses,
+    pool: found.pool, payable };
 }
 
 /** Signs the release in this page; broadcasts it unless the mode is dry. */

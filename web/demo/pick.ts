@@ -60,6 +60,15 @@ export function poolNext(info: PoolInfo, now: number, readyMinutes: number, stal
   return { kind: 'soon', minutes: Math.max(1, Math.ceil((every - since) / 60_000) + readyMinutes) };
 }
 
+/**
+ * Whether the demo seller can still pay for a release: its plain coins hold at least what one staging leaves for the
+ * fee. After the demo wallet is emptied an escrow can stay at `paid` that nobody can release from this page.
+ */
+export function canPayRelease(coins: readonly { satoshis: bigint; token?: unknown }[], feeCoinSats: readonly number[]): boolean {
+  const plain = coins.filter((c) => c.token === undefined).reduce((sum, c) => sum + c.satoshis, 0n);
+  return plain >= feeCoinSats.reduce((sum, s) => sum + BigInt(s), 0n);
+}
+
 export interface Picked<S extends string> { address: string; status: S }
 
 /**

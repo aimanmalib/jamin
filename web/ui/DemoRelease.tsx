@@ -4,6 +4,7 @@
 // waits (decision 0021): the card offers the first still at `paid`, and after a release points to the next one. When
 // none waits, the pool's list file says when the host's cron runs next (the card adds the minutes a staging takes),
 // that the pool waits for its wallet to be restocked, or that it is closed.
+// An escrow at `paid` whose network fee the demo seller can no longer pay is not offered (decision 0037).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLang } from '../i18n.js';
 import { config, explorerLink } from '../data/config.js';
@@ -15,7 +16,7 @@ import type { DemoStatus, Released } from '../../src/demo/escrow.js';
 
 type View =
   | { kind: 'loading' } | { kind: 'none' } | { kind: 'error' }
-  | { kind: 'status'; target: DemoTarget; status: DemoStatus; last?: string | undefined; pool?: PoolInfo | undefined }
+  | { kind: 'status'; target: DemoTarget; status: DemoStatus; payable: boolean; last?: string | undefined; pool?: PoolInfo | undefined }
   | { kind: 'working'; target: DemoTarget }
   | { kind: 'done'; target: DemoTarget; result: Released; next?: Offer | undefined; pool?: PoolInfo | undefined };
 
@@ -55,7 +56,7 @@ export function DemoRelease({ focusOnMount = false }: { focusOnMount?: boolean }
       const o = await offer();
       if (!o) return { kind: 'none' };
       setAddresses(o.addresses);
-      return { kind: 'status', target: o.target, status: o.status,
+      return { kind: 'status', target: o.target, status: o.status, payable: o.payable,
         last: o.status === 'paid' ? undefined : await lastTx(o.target), pool: o.pool };
     })().then((v) => { if (alive) setView(v); }, () => { if (alive) setView({ kind: 'error' }); });
     return () => { alive = false; };
@@ -70,7 +71,7 @@ export function DemoRelease({ focusOnMount = false }: { focusOnMount?: boolean }
       announceRelease(target.address);
       const next = target.mode === 'mock' ? undefined
         : await offer(target.mode, new Set([target.address]), addresses).catch(() => undefined);
-      if (next?.status === 'paid') setView({ kind: 'done', target, result, next });
+      if (next?.status === 'paid' && next.payable) setView({ kind: 'done', target, result, next });
       else setView({ kind: 'done', target, result, pool: next?.pool ?? await fetchPool(demo.pool.indexPath) });
     }, () => setView({ kind: 'error' }));
   };
@@ -84,7 +85,8 @@ export function DemoRelease({ focusOnMount = false }: { focusOnMount?: boolean }
       {view.kind === 'loading' && <p className="muted" role="status">{t('demo.reading')}</p>}
       {view.kind === 'none' && <p className="notice" data-testid="demo-none">{t('demo.none')}</p>}
       {view.kind === 'error' && <p className="notice" role="alert">{t('demo.failed')}</p>}
-      {view.kind === 'status' && view.status === 'paid' && (
+      {view.kind === 'status' && view.status === 'paid' && !view.payable && <p data-testid="demo-closed">{t('demo.poolClosed')}</p>}
+      {view.kind === 'status' && view.status === 'paid' && view.payable && (
         <>
           <p>{t('demo.ready', { sats: demo.escrowSats.toLocaleString('en') })}</p>
           {view.target.mode === 'dry' && <p className="muted small">{t('demo.dryNote')}</p>}
@@ -108,7 +110,7 @@ export function DemoRelease({ focusOnMount = false }: { focusOnMount?: boolean }
       {view.kind === 'done' && view.next && (
         <p data-testid="demo-next">{t('demo.next')}{' '}
           <button type="button" className="btn" onClick={() => view.next &&
-            setView({ kind: 'status', target: view.next.target, status: view.next.status })}>{t('demo.nextButton')}</button>
+            setView({ kind: 'status', target: view.next.target, status: view.next.status, payable: view.next.payable })}>{t('demo.nextButton')}</button>
         </p>
       )}
       {view.kind !== 'none' && view.kind !== 'loading' && 'target' in view && (

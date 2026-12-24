@@ -15,7 +15,7 @@ import {
   type PoolConfig, type PoolLedger, type RestageDeps,
 } from '../src/demo/pool.js';
 import { parseClosedReason, poolLineKey } from '../web/data/pool-reason.js';
-import { candidates, fetchIndex, fetchPool, parseIndex, parsePool, pickReady, poolNext } from '../web/demo/pick.js';
+import { canPayRelease, candidates, fetchIndex, fetchPool, parseIndex, parsePool, pickReady, poolNext } from '../web/demo/pick.js';
 
 const jamin = JSON.parse(readFileSync('config/jamin.json', 'utf8')) as {
   escrow: { feeBps: number; disputeFeeSats: number; sellerWaitingTimeSeconds: number; containerReserveSats: number };
@@ -347,6 +347,25 @@ describe('the pool list file and the card line when no escrow waits', () => {
 
   it('a missing list file is no list and no line', async () => {
     expect(await fetchPool('/pool/pool.json', async () => new Response('', { status: 404 }))).toEqual({ escrows: [] });
+  });
+});
+
+describe('canPayRelease', () => {
+  const FEE_COINS = [3_000, 2_000];
+  const plain = (satoshis: bigint): { satoshis: bigint } => ({ satoshis });
+
+  it('is false for an empty wallet and one satoshi below the limit, and true at the limit', () => {
+    expect(canPayRelease([], FEE_COINS)).toBe(false);
+    expect(canPayRelease([plain(3_000n), plain(1_999n)], FEE_COINS)).toBe(false);
+    expect(canPayRelease([plain(3_000n), plain(2_000n)], FEE_COINS)).toBe(true);
+    expect(canPayRelease([plain(5_000n)], FEE_COINS)).toBe(true);
+  });
+
+  it('does not count token coins', () => {
+    const token = { satoshis: 5_000n, token: { category: '00'.repeat(32), amount: 1n } };
+    expect(canPayRelease([token], FEE_COINS)).toBe(false);
+    expect(canPayRelease([token, plain(4_999n)], FEE_COINS)).toBe(false);
+    expect(canPayRelease([token, plain(5_000n)], FEE_COINS)).toBe(true);
   });
 });
 
