@@ -4,10 +4,11 @@
 #   deploy/deploy.sh --rollback   run the previous image again (held by the stopped `jamin-undur` container)
 #   deploy/deploy.sh --status     container, tags, rollback image and the public health code
 # Verification: /healthz through the public URL (retried), then the Playwright suite (Chromium desktop and WebKit
-# iPhone 13) against the public URL. A failed browser check rolls back.
+# iPhone 13) against the public URL. A container that is not healthy within HEALTH_WAIT_S (60 s) or a failed browser
+# check rolls back and ends with exit 1.
 # Host values live in deploy/hos.env (not tracked; see deploy/hos.env.example). The container holds no keys.
 set -euo pipefail
-# Absolute path of this script, taken before the cd: the rollback after a failed browser check re-runs it.
+# Absolute path of this script, taken before the cd: the rollback after a failed check re-runs it.
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$SELF")"
 [ -r hos.env ] || { echo "deploy/hos.env missing (copy hos.env.example)"; exit 1; }
@@ -17,6 +18,7 @@ cd "$(dirname "$SELF")"
 BUILD_CMD=${BUILD_CMD:-docker build}
 MIN_FREE_GB=${MIN_FREE_GB:-8}
 BROWSER_CMD=${BROWSER_CMD:-}
+HEALTH_WAIT_S=${HEALTH_WAIT_S:-60}
 export JAMIN_NETWORK
 DC="docker compose -f compose.yaml"
 URL="https://$JAMIN_DOMAIN"
@@ -39,6 +41,27 @@ hold_previous() {  # $1 = image ID the replaced container ran: keep it by ID in 
 
 browser_check() {  # the end-to-end suite only reads pages; the simulator runs inside the browser
   (cd .. && E2E_BASE_URL="$URL" $BROWSER_CMD npx playwright test --reporter=line)
+}
+
+wait_healthy() {  # the container's own health check, for up to HEALTH_WAIT_S seconds
+  local t0=$SECONDS st
+  while :; do
+    st=$(docker inspect -f '{{.State.Health.Status}}' jamin 2>/dev/null) || st=missing
+    [ "$st" != healthy ] || { echo "container healthy after $((SECONDS - t0)) s"; return 0; }
+    [ $((SECONDS - t0)) -lt "$HEALTH_WAIT_S" ] || break
+    sleep 2
+  done
+  echo "container is $st, not healthy within $HEALTH_WAIT_S s" >&2; return 1
+}
+
+roll_back() {  # $1 = reason. Runs the previous image again; the deploy has failed either way, so always exit 1
+  if [ -r PREVIOUS_TAG ] && [ "$no_rollback" = 0 ]; then
+    echo "$1: rolling back"
+    "$SELF" --rollback || echo "ROLLBACK FAILED: run deploy/deploy.sh --rollback by hand" >&2
+  else
+    echo "$1 and there is no previous image to return to"
+  fi
+  exit 1
 }
 
 mode=${1:-deploy}
@@ -80,8 +103,9 @@ sed -e "s|@DOMAIN@|$JAMIN_DOMAIN|g" -e "s|@CERT_RESOLVER@|$CERT_RESOLVER|g" trae
 chmod 644 "$route"
 docker cp "$route" "$PROXY_CONTAINER:$PROXY_DYNAMIC_DIR/jamin.yaml"; rm -f "$route"
 
-for _ in $(seq 30); do [ "$(docker inspect -f '{{.State.Health.Status}}' jamin)" = healthy ] && break; sleep 3; done
+healthy=1; wait_healthy || healthy=0
 no_rollback=0; [ "$mode" = --rollback ] || hold_previous "$old_id" || no_rollback=1
+if [ "$mode" = deploy ] && [ "$healthy" = 0 ]; then roll_back "container not healthy"; fi
 
 # Keep only the current and previous images of this project; the host disk is shared.
 docker images jamin --format '{{.Tag}}' | grep -vxF -e "$TAG" -e "$(cat PREVIOUS_TAG 2>/dev/null || echo -)" \
@@ -93,8 +117,5 @@ for _ in $(seq 9); do code=$(health_code); [ "$code" = 200 ] && break; sleep 10;
 echo "tag $TAG · public /healthz $code"
 [ "$code" = 200 ] || { echo "public health is not 200: check the certificate and route; undo with deploy/deploy.sh --rollback"; exit 1; }
 
-if [ "$mode" = deploy ] && ! browser_check; then
-  if [ -r PREVIOUS_TAG ] && [ "$no_rollback" = 0 ]; then echo "browser check failed: rolling back"; exec "$SELF" --rollback; fi
-  echo "browser check failed and there is no previous image to return to"; exit 1
-fi
+if [ "$mode" = deploy ] && ! browser_check; then roll_back "browser check failed"; fi
 [ "$no_rollback" = 0 ] || { echo "live, but no rollback image is held (warning above)"; exit 1; }

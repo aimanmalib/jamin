@@ -1,4 +1,4 @@
-// deploy/deploy.sh changes into deploy/ and, when the browser check fails, runs itself again with --rollback. The
+// deploy/deploy.sh changes into deploy/ and, when a check fails, runs itself again with --rollback. The
 // path it runs must still point at the script after the cd (run as `deploy/deploy.sh` from the repository root).
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, f
 
 describe('deploy.sh rollback path', () => {
   it('re-runs itself through a path that is valid after changing into deploy/', () => {
-    const exec = /exec "\$(\w+)" --rollback/.exec(script);
+    const exec = /"\$(\w+)" --rollback/.exec(script);
     expect(exec, 'rollback re-exec').not.toBeNull();
     const variable = exec?.[1] ?? '';
     // The script up to its first use of hos.env, then a check that the re-exec target exists from there.

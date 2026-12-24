@@ -15,5 +15,6 @@ COPY --from=build /app/nginx.conf /etc/nginx/nginx.conf
 COPY --from=build /app/dist /srv/jamin
 USER nginx
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1
+# Sparse checks in steady state, tight ones while the container starts (docs/decisions/0036).
+HEALTHCHECK --interval=120s --timeout=5s --start-period=30s --start-interval=2s --retries=3 CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1
 CMD ["nginx", "-g", "daemon off;"]
