@@ -1073,3 +1073,17 @@ nothing broadcast, the ledger's sha256 the same before and after. Exit 0; the ou
 Inputs: 1 token coin (1,200 sats, PUSD 0.10) and 1 plain coin added (149,751 sats, the largest, because 1,200 sats
 cannot pay the token output and the fee). Output: one token output, PUSD 0.10 with 150,590 sats; fee 361 sats,
 361 bytes, no change (1,200 + 149,751 = 150,590 + 361). The seller's other plain coins stay for the plain sweep.
+
+## Sparse health check live (decision 0036)
+
+2026-12-24, image `jamin:b11c357-202612241254`, `deploy/deploy.sh` exit 0. The container was healthy 2 s after the
+start. Its health check, read with `docker inspect`: interval 120 s, timeout 5 s, start period 30 s, start interval
+2 s, 3 retries. Five consecutive checks started 120.1 to 120.2 s apart, all exit 0, no restart. Public `/healthz` 200;
+the rollback container holds `74e530c-202612032127`.
+The end-to-end suite against the live site (chromium and `webkit-iphone13`): 74 passed (39.4 min). It includes the
+demo card, which no longer offers a release the demo wallet cannot pay (decision 0037).
+
+This was the second deploy of the commit. In the first one the container was healthy after 3 s, but 4 of 74 browser
+tests (all chromium) timed out while the host's processor time was short. The script put the previous image back
+(healthy after 30 s, its own check still runs every 30 s) and ended with exit 1, as decision 0036 asks. While that
+first image was live, the same suite run from another machine in four parts passed: 22 + 15 chromium, 22 + 15 WebKit.
